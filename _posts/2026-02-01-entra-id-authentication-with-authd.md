@@ -404,6 +404,41 @@ Before making further changes, verify **Entra ID authentication** works:
 
 *Figure 5: The device code authentication flow*
 
+### Step 6: Enable SSH Broker Prompts
+
+SSH login also requires PAM and keyboard-interactive authentication. Without
+`KbdInteractiveAuthentication yes`, SSH cannot display AuthD's broker selection
+and device-code prompts. This applies to Ubuntu 24.04 and 26.04; configuring the
+broker alone is insufficient. See Canonical's [SSH login guide](https://ubuntu.com/docs/authd/stable-docs/howto/login-ssh/).
+
+Keep an existing administrator session open while changing SSH settings. Create
+or edit `/etc/ssh/sshd_config.d/00-authd.conf` with:
+
+```text
+UsePAM yes
+KbdInteractiveAuthentication yes
+```
+
+OpenSSH uses the first obtained value for these options. The early filename
+avoids a later drop-in losing to cloud-image defaults; check for conflicting
+settings in the main file or earlier includes. Preserve existing key-login,
+`AuthenticationMethods` and access restrictions rather than weakening them.
+
+Validate the configuration and inspect the effective settings before reloading:
+
+```bash
+sudo /usr/sbin/sshd -t
+sudo /usr/sbin/sshd -T | grep -E '^(usepam|kbdinteractiveauthentication) '
+sudo /usr/sbin/sshd -t && sudo systemctl reload ssh
+```
+
+Both effective settings must report `yes`. If you use `Match` blocks, also check
+the intended connection with `sshd -T -C`. Test `ssh user@example.com@server`
+from a second session before closing the recovery session or disabling local
+accounts. For a user's first SSH login, configure the broker's
+`ssh_allowed_suffixes_first_auth` allowlist as described in Canonical's guide;
+do not allow arbitrary domains.
+
 ---
 
 ## Disabling Local Accounts for Secure Entra ID Authentication
